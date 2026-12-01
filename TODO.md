@@ -1332,6 +1332,12 @@ Open:
   `bootstrap/tests/ssh-agent-proxy-spike.sh` and `ssh-agent-hostkey-algos.sh`.
   Remove it if those scripts get rebased onto the real relay.
 
+## GitHub CLI proxy
+
+- [ ] Verify the supported `gh` workflows, then implement the workstation
+  approval broker and Beam-side Unix socket. See the
+  [design and implementation plan](docs/designs/GITHUB_CLI_PROXY_DESIGN.md).
+
 ## Explicitly deferred — needs its own design pass later, not blocked on
 anything above
 
