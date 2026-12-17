@@ -5,7 +5,7 @@ extends = ["builtin:core"]
 
 [shell]
 program = "/usr/bin/fish"
-path = ["~/.local/bin", "~/.cargo/bin", "~/.local/toolchains/go/bin"]
+path = ["~/.local/bin", "~/.cargo/bin", "~/go/bin"]
 
 [packages.pre]
 add = ["fish"]

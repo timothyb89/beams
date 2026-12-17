@@ -463,8 +463,12 @@ section above for status/details.
   official Go release, pinned version + checksum (go.dev doesn't
   publish per-file `.sha256` sidecars like GitHub releases do - fetched
   the real checksums from its JSON release manifest directly rather
-  than guessing). Installs to `~/.local/toolchains/go`, no `PATH`/shell
-  changes attempted.
+  than guessing). Installs to `~/.local/toolchains/go` and links `go`
+  and `gofmt` into the bundled profiles' existing `~/.local/bin` PATH.
+  The development profile includes `~/go/bin`, and the code-server
+  service receives the Go toolchain on its PATH. Project-driven
+  toolchain downloads use the official distribution's `GOTOOLCHAIN=auto`
+  default.
 - [x] `install-toolchain-rust` (`tasks/install_toolchain_rust.rs`) - via
   `rustup` (same command `bootstrap/README.md` already told a human to
   run), installs `gcc` via apt first (cargo needs a linker). Tagged with

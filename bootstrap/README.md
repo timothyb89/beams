@@ -376,14 +376,29 @@ beam-bootstrap task run clone-git-repo --repo <url-or-path> --dest ~/projects/co
 beam-bootstrap task run-manifest --file manifest.json   # [{"template", "params"}, ...], same shape as above
 ```
 
-One template worth calling out: `install-code-server` installs
+`install-toolchain-go` installs the pinned official Go release under
+`~/.local/toolchains/go` and links `go` and `gofmt` into `~/.local/bin`,
+which is on the bundled Bash and Fish profiles' PATH. The task keeps
+any existing commands in `~/.local/bin`. Go infers `GOROOT` and
+defaults `GOPATH` to `~/go`. The development profile also includes
+`~/go/bin` for programs installed with `go install`, such as `gopls`.
+
+The official distribution defaults to `GOTOOLCHAIN=auto`. When a
+`go.mod` or `go.work` requests a newer toolchain, Go can fetch and verify
+it through the module proxy and checksum database and store it in the
+module cache. Go honors existing user overrides. Check
+`go env GOTOOLCHAIN GOPROXY GOSUMDB` if downloads are disabled or fail.
+
+`install-code-server` installs
 [code-server](https://github.com/coder/code-server) (browser-based VS
 Code - see `TODO.md` for the alternatives considered) and backgrounds it
 as a `code-server` beamctl service bound to `127.0.0.1:8080`. It needs
 `install-toolchain-go`/`install-toolchain-rust` to have already run
 (gopls/rust-analyzer need an actual toolchain to drive, not just the
-editor extension) - run all three via `task run`, or in one
-`run-manifest` call since the graph resolves the dependency either way.
+editor extension). The service gets the Go toolchain on its PATH so
+the Go extension and gopls can invoke it. Run all three via `task run`
+or in one `run-manifest` call since the graph resolves the dependency
+either way.
 
 Another: `wait-ssh-agent` (formerly `wait-ssh-agent-unlock`, still
 accepted) polls `ssh-add -l` against the daemon's SSH agent relay until the

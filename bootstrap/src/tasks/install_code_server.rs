@@ -1,10 +1,11 @@
-use std::fs;
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::Command;
+use std::{env, fs};
 
 use anyhow::{bail, Context};
 
-use super::{Task, Template};
+use super::{install_toolchain_go::InstallToolchainGo, Task, Template};
 use crate::graph::Capability;
 use crate::pathutil::expand_tilde;
 use crate::releaseutil::{download, run, verify_checksum_str};
@@ -66,7 +67,8 @@ impl Task for InstallCodeServer {
             return Ok(None);
         }
 
-        let go_bin = expand_tilde("~/.local/toolchains/go/bin/go");
+        let go_dir = InstallToolchainGo::bin_dir();
+        let go_bin = go_dir.join("go");
         if !go_bin.exists() {
             bail!("{} not found - run install-toolchain-go first", go_bin.display());
         }
@@ -81,19 +83,31 @@ impl Task for InstallCodeServer {
             install_binary(&dest)?;
         }
 
+        // beamctl services do not start in the launch's interactive shell.
+        let inherited_path = env::var_os("PATH").unwrap_or_else(|| "/usr/local/bin:/usr/bin:/bin".into());
+        let path = env::join_paths(
+            [go_dir, expand_tilde("~/.local/bin")].into_iter().chain(env::split_paths(&inherited_path)),
+        )?;
         // One invocation, `--install-extension` repeated - code-server's
         // own CLI accepts it multiple times per call.
         let mut install_extensions = Command::new(&code_server_bin);
+        install_extensions.env("PATH", &path);
         for ext in EXTENSIONS {
             install_extensions.arg("--install-extension").arg(ext);
         }
         run(&mut install_extensions)?;
 
+        let mut service_path = OsString::from("PATH=");
+        service_path.push(path);
         let output = Command::new("beamctl")
             .args([
                 "start",
                 "--name",
                 SERVICE_NAME,
+                "--env",
+            ])
+            .arg(service_path)
+            .args([
                 "--",
                 code_server_bin.to_str().unwrap(),
                 "--bind-addr",
@@ -136,8 +150,7 @@ fn service_exists() -> anyhow::Result<bool> {
 /// Downloads+verifies the pinned release tarball for the running
 /// architecture, extracts it, and moves its top-level
 /// `code-server-<VERSION>-linux-<arch>/` entry to `dest` - replacing
-/// whatever (if anything, from a previous version) was there, same
-/// "stable path wins" approach `install_toolchain_go` takes with `go/`.
+/// whatever (if anything, from a previous version) was there.
 fn install_binary(dest: &std::path::Path) -> anyhow::Result<()> {
     let (arch, sha256) = match std::env::consts::ARCH {
         "x86_64" => ("amd64", AMD64_SHA256),
@@ -173,10 +186,7 @@ mod tests {
     use super::*;
 
     /// Not a test of the download/extension-install/beamctl calls
-    /// themselves (same reason `install_toolchain_go`/`_rust` have no
-    /// tests - all three need network or a real beam) - just confirms
-    /// the stable install path and the two prerequisite-toolchain paths
-    /// this task checks resolve under `~` as expected.
+    /// themselves. Confirms the install path resolves under `~`.
     #[test]
     fn install_dir_is_under_the_toolchains_dir() {
         let dir = InstallCodeServer::install_dir();
@@ -185,7 +195,7 @@ mod tests {
 
     #[test]
     fn prerequisite_toolchain_paths_match_what_those_tasks_install() {
-        let go_bin = expand_tilde("~/.local/toolchains/go/bin/go");
+        let go_bin = InstallToolchainGo::bin_dir().join("go");
         assert!(go_bin.ends_with(".local/toolchains/go/bin/go"));
 
         let rustc = expand_tilde("~/.cargo/bin/rustc");
